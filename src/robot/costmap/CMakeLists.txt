@@ -10,34 +10,38 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# Search for dependencies required for building this package
-find_package(ament_cmake REQUIRED) # ROS2 build tool
-find_package(rclcpp REQUIRED)      # ROS2 C++ package
+# 1. Search for dependencies
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(tf2 REQUIRED) # Optional but good for future transforms
 
-# Compiles source files into a library
-# A library is not executed, instead other executables can link
-# against it to access defined methods and classes.
-# We build a library so that the methods defined can be used by
-# both the unit test and ROS2 node executables.
-add_library(costmap_lib
-  src/costmap_core.cpp)
-# Indicate to compiler where to search for header files
-target_include_directories(costmap_lib
-  PUBLIC include)
-# Add ROS2 dependencies required by package
-ament_target_dependencies(costmap_lib rclcpp)
+# 2. Build the logic library
+add_library(costmap_lib src/costmap_core.cpp)
+target_include_directories(costmap_lib PUBLIC include)
+ament_target_dependencies(costmap_lib 
+  rclcpp
+  sensor_msgs
+  nav_msgs
+)
 
-# Create ROS2 node executable from source files
+# 3. Build the ROS 2 Node
 add_executable(costmap_node src/costmap_node.cpp)
-# Link to the previously built library to access costmap classes and methods
 target_link_libraries(costmap_node costmap_lib)
 
-# Copy executable to installation location
+# FIX: The executable needs these dependencies to find the message headers!
+ament_target_dependencies(costmap_node
+  rclcpp
+  sensor_msgs
+  nav_msgs
+)
+
+# 4. Installation
 install(TARGETS
   costmap_node
   DESTINATION lib/${PROJECT_NAME})
 
-# Copy launch and config files to installation location
 install(DIRECTORY
   config
   DESTINATION share/${PROJECT_NAME})

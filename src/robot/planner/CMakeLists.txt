@@ -10,36 +10,38 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# Search for dependencies required for building this package
-find_package(ament_cmake REQUIRED) # ROS2 build tool
-find_package(rclcpp REQUIRED)      # ROS2 C++ package
+# 1. Search for dependencies
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(nav_msgs REQUIRED)      # Required for Map and Path
+find_package(geometry_msgs REQUIRED) # Required for Goal Points and Odometry Poses
 
-# Compiles source files into a library
-# A library is not executed, instead other executables can link
-# against it to access defined methods and classes.
-# We build a library so that the methods defined can be used by
-# both the unit test and ROS2 node executables.
-add_library(planner_lib
-  src/planner_core.cpp)
-# Indicate to compiler where to search for header files
-target_include_directories(planner_lib
-  PUBLIC include)
-# Add ROS2 dependencies required by package
+# 2. Build library
+add_library(planner_lib src/planner_core.cpp)
+target_include_directories(planner_lib PUBLIC include)
 ament_target_dependencies(planner_lib rclcpp)
 
-# Create ROS2 node executable from source files
+# 3. Build executable
 add_executable(planner_node src/planner_node.cpp)
-# Link to the previously built library to access planner classes and methods
+
+# Link header directory so the compiler finds planner_node.hpp
+target_include_directories(planner_node PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+)
+
 target_link_libraries(planner_node planner_lib)
 
-# Copy executable to installation location
-install(TARGETS
-  planner_node
-  DESTINATION lib/${PROJECT_NAME})
+# 4. Link ROS 2 dependencies to the executable
+# This resolves the "nav_msgs/msg/occupancy_grid.hpp: No such file" error
+ament_target_dependencies(planner_node 
+  rclcpp 
+  nav_msgs 
+  geometry_msgs
+)
 
-# Copy launch and config files to installation location
-install(DIRECTORY
-  config
-  DESTINATION share/${PROJECT_NAME})
+# 5. Installation
+install(TARGETS planner_node DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
 
 ament_package()
